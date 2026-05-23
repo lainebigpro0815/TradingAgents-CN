@@ -15,9 +15,10 @@ from tradingagents.agents.utils.agent_states import (
 class Propagator:
     """Handles state initialization and propagation through the graph."""
 
-    def __init__(self, max_recur_limit=100):
+    def __init__(self, max_recur_limit=100, market_type="A股"):
         """Initialize with configuration parameters."""
         self.max_recur_limit = max_recur_limit
+        self.market_type = market_type
 
     def create_initial_state(
         self, company_name: str, trade_date: str
@@ -49,6 +50,7 @@ class Propagator:
             "fundamentals_report": "",
             "sentiment_report": "",
             "news_report": "",
+            "market_type": self.market_type,
         }
 
     def get_graph_args(self, use_progress_callback: bool = False) -> Dict[str, Any]:

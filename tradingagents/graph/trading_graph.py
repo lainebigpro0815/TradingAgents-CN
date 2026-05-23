@@ -644,6 +644,23 @@ class TradingAgentsGraph:
                     self.toolkit.get_china_fundamentals,
                 ]
             ),
+            "fund_market": ToolNode(
+                [
+                    self.toolkit.get_fund_nav,
+                ]
+            ),
+            "fund_fundamentals": ToolNode(
+                [
+                    self.toolkit.get_fund_info,
+                    self.toolkit.get_fund_holdings,
+                    self.toolkit.get_fund_manager,
+                ]
+            ),
+            "fund_news": ToolNode(
+                [
+                    self.toolkit.get_fund_news,
+                ]
+            ),
         }
 
     def propagate(self, company_name, trade_date, progress_callback=None, task_id=None):

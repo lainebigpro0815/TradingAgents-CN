@@ -63,7 +63,8 @@ class GraphSetup:
         self.react_llm = react_llm
 
     def setup_graph(
-        self, selected_analysts=["market", "social", "news", "fundamentals"]
+        self, selected_analysts=["market", "social", "news", "fundamentals"],
+        market_type: str = "A股",
     ):
         """Set up and compile the agent workflow graph.
 
@@ -82,73 +83,98 @@ class GraphSetup:
         delete_nodes = {}
         tool_nodes = {}
 
-        if "market" in selected_analysts:
-            # 现在所有LLM都使用标准市场分析师（包括阿里百炼的OpenAI兼容适配器）
-            llm_provider = self.config.get("llm_provider", "").lower()
+        if market_type == "基金":
+            # Fund mode: remove social, use fund-specific tool nodes
+            selected_analysts = [a for a in selected_analysts if a != "social"]
 
-            # 检查是否使用OpenAI兼容的阿里百炼适配器
-            using_dashscope_openai = (
-                "dashscope" in llm_provider and
-                hasattr(self.quick_thinking_llm, '__class__') and
-                'OpenAI' in self.quick_thinking_llm.__class__.__name__
-            )
+            if "market" in selected_analysts:
+                analyst_nodes["market"] = create_market_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["market"] = create_msg_delete()
+                tool_nodes["market"] = self.tool_nodes["fund_market"]
 
-            if using_dashscope_openai:
-                logger.debug(f"📈 [DEBUG] 使用标准市场分析师（阿里百炼OpenAI兼容模式）")
-            elif "dashscope" in llm_provider or "阿里百炼" in self.config.get("llm_provider", ""):
-                logger.debug(f"📈 [DEBUG] 使用标准市场分析师（阿里百炼原生模式）")
-            elif "deepseek" in llm_provider:
-                logger.debug(f"📈 [DEBUG] 使用标准市场分析师（DeepSeek）")
-            else:
-                logger.debug(f"📈 [DEBUG] 使用标准市场分析师")
+            if "news" in selected_analysts:
+                analyst_nodes["news"] = create_news_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["news"] = create_msg_delete()
+                tool_nodes["news"] = self.tool_nodes["fund_news"]
 
-            # 所有LLM都使用标准分析师
-            analyst_nodes["market"] = create_market_analyst(
-                self.quick_thinking_llm, self.toolkit
-            )
-            delete_nodes["market"] = create_msg_delete()
-            tool_nodes["market"] = self.tool_nodes["market"]
+            if "fundamentals" in selected_analysts:
+                analyst_nodes["fundamentals"] = create_fundamentals_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["fundamentals"] = create_msg_delete()
+                tool_nodes["fundamentals"] = self.tool_nodes["fund_fundamentals"]
+        else:
+            if "market" in selected_analysts:
+                # 现在所有LLM都使用标准市场分析师（包括阿里百炼的OpenAI兼容适配器）
+                llm_provider = self.config.get("llm_provider", "").lower()
 
-        if "social" in selected_analysts:
-            analyst_nodes["social"] = create_social_media_analyst(
-                self.quick_thinking_llm, self.toolkit
-            )
-            delete_nodes["social"] = create_msg_delete()
-            tool_nodes["social"] = self.tool_nodes["social"]
+                # 检查是否使用OpenAI兼容的阿里百炼适配器
+                using_dashscope_openai = (
+                    "dashscope" in llm_provider and
+                    hasattr(self.quick_thinking_llm, '__class__') and
+                    'OpenAI' in self.quick_thinking_llm.__class__.__name__
+                )
 
-        if "news" in selected_analysts:
-            analyst_nodes["news"] = create_news_analyst(
-                self.quick_thinking_llm, self.toolkit
-            )
-            delete_nodes["news"] = create_msg_delete()
-            tool_nodes["news"] = self.tool_nodes["news"]
+                if using_dashscope_openai:
+                    logger.debug(f"📈 [DEBUG] 使用标准市场分析师（阿里百炼OpenAI兼容模式）")
+                elif "dashscope" in llm_provider or "阿里百炼" in self.config.get("llm_provider", ""):
+                    logger.debug(f"📈 [DEBUG] 使用标准市场分析师（阿里百炼原生模式）")
+                elif "deepseek" in llm_provider:
+                    logger.debug(f"📈 [DEBUG] 使用标准市场分析师（DeepSeek）")
+                else:
+                    logger.debug(f"📈 [DEBUG] 使用标准市场分析师")
 
-        if "fundamentals" in selected_analysts:
-            # 现在所有LLM都使用标准基本面分析师（包括阿里百炼的OpenAI兼容适配器）
-            llm_provider = self.config.get("llm_provider", "").lower()
+                # 所有LLM都使用标准分析师
+                analyst_nodes["market"] = create_market_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["market"] = create_msg_delete()
+                tool_nodes["market"] = self.tool_nodes["market"]
 
-            # 检查是否使用OpenAI兼容的阿里百炼适配器
-            using_dashscope_openai = (
-                "dashscope" in llm_provider and
-                hasattr(self.quick_thinking_llm, '__class__') and
-                'OpenAI' in self.quick_thinking_llm.__class__.__name__
-            )
+            if "social" in selected_analysts:
+                analyst_nodes["social"] = create_social_media_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["social"] = create_msg_delete()
+                tool_nodes["social"] = self.tool_nodes["social"]
 
-            if using_dashscope_openai:
-                logger.debug(f"📊 [DEBUG] 使用标准基本面分析师（阿里百炼OpenAI兼容模式）")
-            elif "dashscope" in llm_provider or "阿里百炼" in self.config.get("llm_provider", ""):
-                logger.debug(f"📊 [DEBUG] 使用标准基本面分析师（阿里百炼原生模式）")
-            elif "deepseek" in llm_provider:
-                logger.debug(f"📊 [DEBUG] 使用标准基本面分析师（DeepSeek）")
-            else:
-                logger.debug(f"📊 [DEBUG] 使用标准基本面分析师")
+            if "news" in selected_analysts:
+                analyst_nodes["news"] = create_news_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["news"] = create_msg_delete()
+                tool_nodes["news"] = self.tool_nodes["news"]
 
-            # 所有LLM都使用标准分析师（包含强制工具调用机制）
-            analyst_nodes["fundamentals"] = create_fundamentals_analyst(
-                self.quick_thinking_llm, self.toolkit
-            )
-            delete_nodes["fundamentals"] = create_msg_delete()
-            tool_nodes["fundamentals"] = self.tool_nodes["fundamentals"]
+            if "fundamentals" in selected_analysts:
+                # 现在所有LLM都使用标准基本面分析师（包括阿里百炼的OpenAI兼容适配器）
+                llm_provider = self.config.get("llm_provider", "").lower()
+
+                # 检查是否使用OpenAI兼容的阿里百炼适配器
+                using_dashscope_openai = (
+                    "dashscope" in llm_provider and
+                    hasattr(self.quick_thinking_llm, '__class__') and
+                    'OpenAI' in self.quick_thinking_llm.__class__.__name__
+                )
+
+                if using_dashscope_openai:
+                    logger.debug(f"📊 [DEBUG] 使用标准基本面分析师（阿里百炼OpenAI兼容模式）")
+                elif "dashscope" in llm_provider or "阿里百炼" in self.config.get("llm_provider", ""):
+                    logger.debug(f"📊 [DEBUG] 使用标准基本面分析师（阿里百炼原生模式）")
+                elif "deepseek" in llm_provider:
+                    logger.debug(f"📊 [DEBUG] 使用标准基本面分析师（DeepSeek）")
+                else:
+                    logger.debug(f"📊 [DEBUG] 使用标准基本面分析师")
+
+                # 所有LLM都使用标准分析师（包含强制工具调用机制）
+                analyst_nodes["fundamentals"] = create_fundamentals_analyst(
+                    self.quick_thinking_llm, self.toolkit
+                )
+                delete_nodes["fundamentals"] = create_msg_delete()
+                tool_nodes["fundamentals"] = self.tool_nodes["fundamentals"]
 
         # Create researcher and manager nodes
         bull_researcher_node = create_bull_researcher(
@@ -261,7 +287,14 @@ class GraphSetup:
             },
         )
 
-        workflow.add_edge("Risk Judge", END)
+        if market_type == "基金":
+            from .holdings_penetration import HoldingsPenetration
+            penetration = HoldingsPenetration(self.quick_thinking_llm, self.toolkit)
+            workflow.add_node("Holdings Penetration", penetration.analyze)
+            workflow.add_edge("Risk Judge", "Holdings Penetration")
+            workflow.add_edge("Holdings Penetration", END)
+        else:
+            workflow.add_edge("Risk Judge", END)
 
         # Compile and return
         return workflow.compile()
