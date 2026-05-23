@@ -42,6 +42,21 @@
       <template #title>我的自选股</template>
     </el-menu-item>
 
+    <el-menu-item index="/fund-screening">
+      <el-icon><Search /></el-icon>
+      <template #title>基金筛选</template>
+    </el-menu-item>
+
+    <el-menu-item index="/my-portfolio">
+      <el-icon><Wallet /></el-icon>
+      <template #title>我的持仓</template>
+    </el-menu-item>
+
+    <el-menu-item index="/trading-rules">
+      <el-icon><Setting /></el-icon>
+      <template #title>交易规则</template>
+    </el-menu-item>
+
     <el-menu-item index="/paper">
       <el-icon><CreditCard /></el-icon>
       <template #title>模拟交易</template>
@@ -112,7 +127,8 @@ import {
   /* Document 移除：不再使用顶级分析报告菜单图标 */
   Setting,
   InfoFilled,
-  CreditCard
+  CreditCard,
+  Wallet,
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

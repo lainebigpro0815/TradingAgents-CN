@@ -34,10 +34,10 @@
                 <h4 class="section-title">📊 股票信息</h4>
                 <el-row :gutter="16">
                   <el-col :span="12">
-                    <el-form-item label="股票代码" required>
+                    <el-form-item :label="analysisForm.market === '基金' ? '基金代码' : '股票代码'" required>
                       <el-input
                         v-model="analysisForm.stockCode"
-                        placeholder="如：000001、AAPL、700、1810"
+                        :placeholder="analysisForm.market === '基金' ? '如：000001、110011、510050' : '如：000001、AAPL、700、1810'"
                         clearable
                         size="large"
                         class="stock-input"
@@ -79,6 +79,10 @@
                         <el-option label="🇭🇰 港股市场" value="港股">
                           <span>🇭🇰 港股市场</span>
                           <span style="color: #909399; font-size: 12px; margin-left: 8px;">（1-5位数字）</span>
+                        </el-option>
+                        <el-option label="💰 基金市场" value="基金">
+                          <span>💰 基金市场</span>
+                          <span style="color: #909399; font-size: 12px; margin-left: 8px;">（6位代码）</span>
                         </el-option>
                       </el-select>
                     </el-form-item>
@@ -725,7 +729,7 @@ marked.setOptions({
 })
 
 // 市场类型定义
-type MarketType = 'A股' | '美股' | '港股'
+type MarketType = 'A股' | '美股' | '港股' | '基金'
 
 // 表单类型定义
 interface AnalysisForm {

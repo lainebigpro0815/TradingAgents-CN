@@ -5,7 +5,7 @@
 
 export interface StockValidationResult {
   valid: boolean
-  market?: 'A股' | '美股' | '港股'
+  market?: 'A股' | '美股' | '港股' | '基金'
   message?: string
   normalizedCode?: string
 }
@@ -110,13 +110,35 @@ export function validateHKStock(code: string): StockValidationResult {
 }
 
 /**
+ * 基金代码格式验证
+ * 格式：6位数字
+ * 示例：000001（华夏成长）、110011（易方达中小盘）
+ */
+export function validateFund(code: string): StockValidationResult {
+  const cleanCode = code.trim().replace(/[^0-9]/g, '')
+
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return {
+      valid: false,
+      message: '基金代码必须是6位数字'
+    }
+  }
+
+  return {
+    valid: true,
+    market: '基金',
+    normalizedCode: cleanCode,
+  }
+}
+
+/**
  * 自动识别股票代码格式并验证
  * @param code 股票代码
  * @param marketHint 市场提示（可选），如果提供则优先验证该市场
  */
 export function validateStockCode(
   code: string,
-  marketHint?: 'A股' | '美股' | '港股'
+  marketHint?: 'A股' | '美股' | '港股' | '基金'
 ): StockValidationResult {
   if (!code || !code.trim()) {
     return {
@@ -136,6 +158,8 @@ export function validateStockCode(
         return validateUSStock(trimmedCode)
       case '港股':
         return validateHKStock(trimmedCode)
+      case '基金':
+        return validateFund(trimmedCode)
     }
   }
   
@@ -175,7 +199,7 @@ export function validateStockCode(
 /**
  * 获取股票代码格式说明
  */
-export function getStockCodeFormatHelp(market: 'A股' | '美股' | '港股'): string {
+export function getStockCodeFormatHelp(market: 'A股' | '美股' | '港股' | '基金'): string {
   switch (market) {
     case 'A股':
       return '6位数字，如：000001（平安银行）、600519（贵州茅台）'
@@ -183,6 +207,8 @@ export function getStockCodeFormatHelp(market: 'A股' | '美股' | '港股'): st
       return '1-5个字母，如：AAPL（苹果）、TSLA（特斯拉）'
     case '港股':
       return '1-5位数字，如：700（腾讯）、9988（阿里巴巴）'
+    case '基金':
+      return '6位数字，如：000001（华夏成长）、110011（易方达中小盘）'
     default:
       return ''
   }
@@ -191,7 +217,7 @@ export function getStockCodeFormatHelp(market: 'A股' | '美股' | '港股'): st
 /**
  * 获取股票代码示例
  */
-export function getStockCodeExamples(market: 'A股' | '美股' | '港股'): string[] {
+export function getStockCodeExamples(market: 'A股' | '美股' | '港股' | '基金'): string[] {
   switch (market) {
     case 'A股':
       return ['000001', '600519', '000858', '300750']
@@ -199,6 +225,8 @@ export function getStockCodeExamples(market: 'A股' | '美股' | '港股'): stri
       return ['AAPL', 'MSFT', 'GOOGL', 'TSLA']
     case '港股':
       return ['00700', '09988', '01810', '03690']
+    case '基金':
+      return ['000001', '110011', '510050', '161725']
     default:
       return []
   }
@@ -209,7 +237,7 @@ export function getStockCodeExamples(market: 'A股' | '美股' | '港股'): stri
  * @param code 原始代码
  * @param market 市场类型
  */
-export function formatStockCode(code: string, market: 'A股' | '美股' | '港股'): string {
+export function formatStockCode(code: string, market: 'A股' | '美股' | '港股' | '基金'): string {
   const validation = validateStockCode(code, market)
   return validation.normalizedCode || code
 }

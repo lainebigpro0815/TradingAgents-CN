@@ -8,9 +8,11 @@ export const normalizeMarketForAnalysis = (market: any): string => {
   ].includes(cn) || ['CN', 'SH', 'SZ', 'SSE', 'SZSE'].includes(upper)
   const isHK = ['港股', '港交所'].includes(cn) || ['HK', 'HKEX'].includes(upper)
   const isUS = ['美股', '纳斯达克', '纽交所'].includes(cn) || ['US', 'NASDAQ', 'NYSE', 'AMEX'].includes(upper)
+  const isFund = ['基金', '公募基金', '开放式基金'].includes(cn) || ['FUND', 'CNFUND'].includes(upper)
   if (isA) return 'A股'
   if (isHK) return '港股'
   if (isUS) return '美股'
+  if (isFund) return '基金'
   // 默认按A股处理
   return 'A股'
 }

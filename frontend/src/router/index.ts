@@ -383,6 +383,73 @@ const routes: RouteRecordRaw[] = [
   },
 
   {
+    path: '/fund-screening',
+    name: 'FundScreening',
+    component: () => import('@/layouts/BasicLayout.vue'),
+    meta: {
+      title: '基金筛选',
+      icon: 'Search',
+      requiresAuth: true,
+      transition: 'slide-up'
+    },
+    children: [
+      {
+        path: '',
+        name: 'FundScreeningHome',
+        component: () => import('@/views/FundScreening.vue'),
+        meta: {
+          title: '基金筛选',
+          requiresAuth: true
+        }
+      }
+    ]
+  },
+  {
+    path: '/my-portfolio',
+    name: 'MyPortfolio',
+    component: () => import('@/layouts/BasicLayout.vue'),
+    meta: {
+      title: '我的持仓',
+      icon: 'Wallet',
+      requiresAuth: true,
+      transition: 'slide-up'
+    },
+    children: [
+      {
+        path: '',
+        name: 'MyPortfolioHome',
+        component: () => import('@/views/MyPortfolio.vue'),
+        meta: {
+          title: '我的持仓',
+          requiresAuth: true
+        }
+      }
+    ]
+  },
+  {
+    path: '/trading-rules',
+    name: 'TradingRules',
+    component: () => import('@/layouts/BasicLayout.vue'),
+    meta: {
+      title: '交易规则',
+      icon: 'Setting',
+      requiresAuth: true,
+      transition: 'slide-up'
+    },
+    children: [
+      {
+        path: '',
+        name: 'TradingRulesHome',
+        component: () => import('@/views/TradingRules.vue'),
+        meta: {
+          title: '交易规则',
+          requiresAuth: true
+        }
+      }
+    ]
+  },
+
+  {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
     component: () => import('@/views/Error/404.vue'),
