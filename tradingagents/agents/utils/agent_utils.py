@@ -1377,3 +1377,163 @@ class Toolkit:
             error_msg = f"统一情绪分析工具执行失败: {str(e)}"
             logger.error(f"❌ [统一情绪工具] {error_msg}")
             return error_msg
+
+    @staticmethod
+    @tool
+    def get_fund_nav(
+        fund_code: Any = None,
+    ) -> str:
+        """
+        获取基金净值历史走势数据，包括单位净值、累计净值、日收益率变化。
+        用于分析基金的历史业绩表现和净值波动趋势。
+        Args:
+            fund_code (str): 基金代码，如 000001
+        Returns:
+            str: 包含净值历史走势的格式化文本报告
+        """
+        try:
+            from tradingagents.dataflows.providers.china.fund_akshare import FundAKShareProvider
+            import asyncio
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            provider = FundAKShareProvider()
+            result = loop.run_until_complete(provider.get_fund_nav(fund_code))
+            loop.close()
+            if result.get("error"):
+                return f"基金净值获取失败: {result['error']}"
+            navs = result.get("navs", [])
+            recent = navs[-90:] if len(navs) > 90 else navs
+            lines = [f"# 基金 {fund_code} 净值走势 (近90天)", ""]
+            for n in recent[-30:]:
+                lines.append(f"- {n['date']}: 单位净值={n['unit_nav']:.4f}, 累计净值={n['accumulated_nav']:.4f}")
+            if len(recent) >= 2:
+                first_nav = recent[0]["unit_nav"]
+                last_nav = recent[-1]["unit_nav"]
+                change = (last_nav - first_nav) / first_nav * 100
+                lines.append(f"\n近90天涨跌幅: {change:.2f}%")
+            return "\n".join(lines)
+        except Exception as e:
+            return f"基金净值获取异常: {str(e)}"
+
+    @staticmethod
+    @tool
+    def get_fund_holdings(
+        fund_code: Any = None,
+    ) -> str:
+        """
+        获取基金前十大重仓股信息，包括股票名称、持仓比例。
+        用于分析基金的投资方向和重仓标的。
+        Args:
+            fund_code (str): 基金代码
+        Returns:
+            str: 前十大重仓股格式化文本
+        """
+        try:
+            from tradingagents.dataflows.providers.china.fund_akshare import FundAKShareProvider
+            import asyncio
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            provider = FundAKShareProvider()
+            result = loop.run_until_complete(provider.get_fund_holdings(fund_code))
+            loop.close()
+            if not result:
+                return f"基金 {fund_code} 无持仓数据"
+            lines = [f"# 基金 {fund_code} 前十大重仓股", ""]
+            for i, h in enumerate(result, 1):
+                lines.append(f"{i}. {h.get('stock_code','')} {h.get('stock_name','')}: {h.get('ratio',0):.2f}%")
+            return "\n".join(lines)
+        except Exception as e:
+            return f"基金持仓获取异常: {str(e)}"
+
+    @staticmethod
+    @tool
+    def get_fund_info(
+        fund_code: Any = None,
+    ) -> str:
+        """
+        获取基金基本信息：类型、规模、费率、成立日期、基金公司。
+        用于评估基金的基本面质量。
+        Args:
+            fund_code (str): 基金代码
+        Returns:
+            str: 基金基本信息格式化文本
+        """
+        try:
+            from tradingagents.dataflows.providers.china.fund_akshare import FundAKShareProvider
+            import asyncio
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            provider = FundAKShareProvider()
+            result = loop.run_until_complete(provider.get_fund_info(fund_code))
+            loop.close()
+            if result.get("error"):
+                return f"基金信息获取失败: {result['error']}"
+            return f"""# 基金 {fund_code} 基本信息
+- 名称: {result.get('name', '未知')}
+- 类型: {result.get('fund_type', '未知')}
+- 规模: {result.get('scale', '未知')}亿元
+- 成立日期: {result.get('establish_date', '未知')}
+- 基金公司: {result.get('company', '未知')}"""
+        except Exception as e:
+            return f"基金信息获取异常: {str(e)}"
+
+    @staticmethod
+    @tool
+    def get_fund_manager(
+        fund_code: Any = None,
+    ) -> str:
+        """
+        获取基金经理信息：姓名、从业年限、在管规模。
+        用于评估基金经理的投资能力和经验。
+        Args:
+            fund_code (str): 基金代码
+        Returns:
+            str: 基金经理信息格式化文本
+        """
+        try:
+            from tradingagents.dataflows.providers.china.fund_akshare import FundAKShareProvider
+            import asyncio
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            provider = FundAKShareProvider()
+            result = loop.run_until_complete(provider.get_fund_manager(fund_code))
+            loop.close()
+            if result.get("error"):
+                return f"基金经理信息获取失败: {result['error']}"
+            return f"""# 基金 {fund_code} 经理信息
+- 姓名: {result.get('name', '未知')}
+- 从业经验: {result.get('experience', '未知')}
+- 在管基金数: {result.get('managed_funds', 0)}
+- 管理总规模: {result.get('total_scale', '未知')}亿元"""
+        except Exception as e:
+            return f"基金经理信息获取异常: {str(e)}"
+
+    @staticmethod
+    @tool
+    def get_fund_news(
+        fund_code: Any = None,
+    ) -> str:
+        """
+        获取基金相关新闻资讯。
+        用于了解市场对基金的关注点和近期动态。
+        Args:
+            fund_code (str): 基金代码
+        Returns:
+            str: 基金新闻格式化文本
+        """
+        try:
+            from tradingagents.dataflows.providers.china.fund_akshare import FundAKShareProvider
+            import asyncio
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            provider = FundAKShareProvider()
+            result = loop.run_until_complete(provider.get_fund_news(fund_code))
+            loop.close()
+            if not result:
+                return f"基金 {fund_code} 暂无新闻数据"
+            lines = [f"# 基金 {fund_code} 相关新闻", ""]
+            for n in result[:10]:
+                lines.append(f"- {n.get('title', '')} ({n.get('date', '')})")
+            return "\n".join(lines)
+        except Exception as e:
+            return f"基金新闻获取异常: {str(e)}"
