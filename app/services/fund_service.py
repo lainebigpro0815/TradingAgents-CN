@@ -23,6 +23,9 @@ class FundService:
     async def get_fund_nav(self, code: str) -> Dict[str, Any]:
         return await self.akshare.get_fund_nav(code)
 
+    async def get_fund_estimated_nav(self, code: str) -> Dict[str, Any]:
+        return await self.akshare.get_fund_estimated_nav(code)
+
     async def get_fund_holdings(self, code: str, year: str = "") -> List[Dict[str, Any]]:
         return await self.akshare.get_fund_holdings(code, year)
 

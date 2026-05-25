@@ -14,16 +14,33 @@
       <template #header>
         <div class="card-header">
           <span>持仓列表</span>
-          <el-button type="primary" size="small" @click="showAddDialog = true">
-            <el-icon><Plus /></el-icon>
-            添加基金
-          </el-button>
+          <div style="display: flex; gap: 8px;">
+            <el-button size="small" @click="loadNav" :loading="navLoading">
+              <el-icon><Refresh /></el-icon>
+              刷新净值
+            </el-button>
+            <el-button type="primary" size="small" @click="showAddDialog = true">
+              <el-icon><Plus /></el-icon>
+              添加基金
+            </el-button>
+          </div>
         </div>
       </template>
 
       <el-table :data="portfolioList" v-loading="loading" stripe>
             <el-table-column prop="fund_code" label="基金代码" width="100" />
             <el-table-column prop="fund_name" label="基金名称" min-width="160" show-overflow-tooltip />
+            <el-table-column label="关联板块" width="140">
+              <template #default="{ row }">
+                <template v-if="navMap[row._id]?.sector_name">
+                  <div class="sector-name">{{ navMap[row._id]?.sector_name }}</div>
+                  <div v-if="navMap[row._id]?.sector_index_change_pct != null" class="sector-change" :style="{ color: (navMap[row._id]?.sector_index_change_pct ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                    {{ (navMap[row._id]?.sector_index_change_pct ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.sector_index_change_pct }}%
+                  </div>
+                </template>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="amount" label="投资金额(元)" width="130" sortable>
               <template #default="{ row }">
                 {{ row.amount.toLocaleString() }}
@@ -39,9 +56,93 @@
                 {{ row.shares ? row.shares.toFixed(2) : '-' }}
               </template>
             </el-table-column>
+            <el-table-column label="最新净值" width="100">
+              <template #default="{ row }">
+                {{ navMap[row._id]?.latest_nav?.toFixed(4) ?? '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="市值" width="120">
+              <template #default="{ row }">
+                {{ navMap[row._id]?.market_value?.toLocaleString() ?? '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="盈亏" width="110">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.pnl != null" :style="{ color: (navMap[row._id]?.pnl ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.pnl ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.pnl?.toLocaleString() }}
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="盈亏率" width="90">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.pnl_pct != null" :style="{ color: (navMap[row._id]?.pnl_pct ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.pnl_pct ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.pnl_pct }}%
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="日涨跌" width="80">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.ret_1d != null" :style="{ color: (navMap[row._id]?.ret_1d ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.ret_1d ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.ret_1d }}%
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="3日" width="75">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.ret_3d != null" :style="{ color: (navMap[row._id]?.ret_3d ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.ret_3d ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.ret_3d }}%
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="周" width="75">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.ret_5d != null" :style="{ color: (navMap[row._id]?.ret_5d ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.ret_5d ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.ret_5d }}%
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="月" width="75">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.ret_20d != null" :style="{ color: (navMap[row._id]?.ret_20d ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.ret_20d ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.ret_20d }}%
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="连涨跌" width="80">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.consecutive_up" style="color: #f56c6c">
+                  连涨{{ navMap[row._id]?.consecutive_up }}天
+                </span>
+                <span v-else-if="navMap[row._id]?.consecutive_down" style="color: #67c23a">
+                  连跌{{ navMap[row._id]?.consecutive_down }}天
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="当日估算" width="100">
+              <template #default="{ row }">
+                <span v-if="navMap[row._id]?.estimated_change_pct != null" :style="{ color: (navMap[row._id]?.estimated_change_pct ?? 0) >= 0 ? '#f56c6c' : '#67c23a' }">
+                  {{ (navMap[row._id]?.estimated_change_pct ?? 0) >= 0 ? '+' : '' }}{{ navMap[row._id]?.estimated_change_pct }}%
+                </span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="add_date" label="添加日期" width="120" sortable>
               <template #default="{ row }">
                 {{ row.add_date ? row.add_date.slice(0, 10) : '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 'closed' ? 'info' : 'success'" size="small">
+                  {{ row.status === 'closed' ? '已清仓' : '持有中' }}
+                </el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="notes" label="备注" min-width="120" show-overflow-tooltip />
@@ -52,6 +153,89 @@
               </template>
             </el-table-column>
       </el-table>
+
+      <div v-if="navResult" class="nav-summary">
+        <div class="nav-summary-item">
+          <span class="nav-summary-label">总市值</span>
+          <span class="nav-summary-value">{{ navResult.total_market_value.toLocaleString() }}</span>
+        </div>
+        <div class="nav-summary-item">
+          <span class="nav-summary-label">总成本</span>
+          <span class="nav-summary-value">{{ navResult.total_cost.toLocaleString() }}</span>
+        </div>
+        <div class="nav-summary-item">
+          <span class="nav-summary-label">总盈亏</span>
+          <span class="nav-summary-value" :style="{ color: navResult.total_pnl >= 0 ? '#f56c6c' : '#67c23a' }">
+            {{ navResult.total_pnl >= 0 ? '+' : '' }}{{ navResult.total_pnl.toLocaleString() }}
+          </span>
+        </div>
+        <div class="nav-summary-item">
+          <span class="nav-summary-label">总盈亏率</span>
+          <span class="nav-summary-value" :style="{ color: navResult.total_pnl_pct >= 0 ? '#f56c6c' : '#67c23a' }">
+            {{ navResult.total_pnl_pct >= 0 ? '+' : '' }}{{ navResult.total_pnl_pct }}%
+          </span>
+        </div>
+      </div>
+    </el-card>
+
+    <el-card shadow="never" style="margin-bottom: 16px;" v-if="evalResult || portfolioList.length > 0">
+      <template #header>
+        <div class="card-header">
+          <span>规则评估</span>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <span v-if="evalResult" style="font-size: 12px; color: var(--el-text-color-secondary);">
+              评估时间: {{ evalResult.summary.checked_at?.slice(11, 19) }}
+            </span>
+            <el-button size="small" type="warning" @click="loadRuleEvaluation" :loading="evalLoading">
+              <el-icon><Refresh /></el-icon>
+              评估规则
+            </el-button>
+          </div>
+        </div>
+      </template>
+
+      <div v-if="evalResult">
+        <div v-if="evalResult.suggestions.length === 0" class="eval-all-pass">
+          <el-icon><SuccessFilled /></el-icon>
+          所有基金均未触发规则，持仓状态良好
+        </div>
+
+        <div v-for="(sug, i) in evalResult.suggestions" :key="i" class="eval-suggestion" :class="'severity-' + sug.severity">
+          <div class="eval-suggestion-header">
+            <el-tag :type="sug.severity === 'high' ? 'danger' : 'warning'" size="small">
+              {{ sug.severity === 'high' ? '高优先' : '中优先' }}
+            </el-tag>
+            <span class="eval-rule-name">{{ sug.rule }}触发</span>
+            <span class="eval-fund-name">{{ sug.fund_name }}</span>
+          </div>
+          <div class="eval-suggestion-body">
+            <div class="eval-condition">
+              {{ sug.condition }}：当前 <strong>{{ sug.current }}%</strong>，阈值 <strong>{{ sug.threshold }}%</strong>
+            </div>
+            <div class="eval-detail">{{ sug.detail }}</div>
+            <div class="eval-suggestion-action">
+              建议：<el-tag type="danger" size="default">{{ sug.action }}</el-tag>
+            </div>
+          </div>
+          <div class="eval-suggestion-footer">
+            <el-button
+              type="primary"
+              size="small"
+              @click="confirmAction(sug)"
+              :loading="actingMap[sug.fund_id]"
+            >
+              确认执行
+            </el-button>
+            <el-button
+              size="small"
+              @click="ignoreSuggestion(sug.fund_id)"
+            >
+              忽略
+            </el-button>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="点击「评估规则」根据交易参数检查持仓" :image-size="60" />
     </el-card>
 
     <el-row :gutter="16">
@@ -186,69 +370,6 @@
           <el-empty v-else description="点击分析查看穿透结果" :image-size="80" />
         </el-card>
 
-        <el-card shadow="never" style="margin-bottom: 16px;">
-          <template #header>
-            <div class="card-header">
-              <span>持仓资讯</span>
-              <el-button size="small" @click="loadNewsAnalysis" :loading="newsLoading">
-                <el-icon><Refresh /></el-icon>
-                获取最新资讯
-              </el-button>
-            </div>
-          </template>
-          <div v-if="newsResult?.news?.length">
-            <div v-if="newsResult.llm_analysis?.overall_sentiment" class="news-sentiment-bar">
-              <span class="news-sentiment-label">市场情绪：</span>
-              <el-tag :type="newsSentimentTag(newsResult.llm_analysis.overall_sentiment)" size="large">
-                {{ newsSentimentLabel(newsResult.llm_analysis.overall_sentiment) }}
-              </el-tag>
-              <span class="news-score">得分：{{ newsResult.llm_analysis.sentiment_score ?? '-' }}</span>
-            </div>
-            <div v-if="newsResult.llm_analysis?.summary" class="news-summary">
-              {{ newsResult.llm_analysis.summary }}
-            </div>
-            <div v-if="newsResult.llm_analysis?.trading_advice" class="news-advice-bar">
-              <el-tag :type="adviceDirectionTag(newsResult.llm_analysis.trading_advice.direction)" size="default">
-                {{ newsResult.llm_analysis.trading_advice.direction }}
-              </el-tag>
-              <span>置信度：{{ newsResult.llm_analysis.trading_advice.confidence }}%</span>
-              <div class="news-advice-detail">{{ newsResult.llm_analysis.trading_advice.detail }}</div>
-            </div>
-            <el-divider />
-            <div class="news-list">
-              <div v-for="(n, i) in newsResult.news.slice(0, 15)" :key="i" class="news-item">
-                <div class="news-item-header">
-                  <span class="news-stock-tag">{{ n.stock_name }}({{ n.stock_code }})</span>
-                  <span class="news-date">{{ n.date?.slice(0, 10) }}</span>
-                  <template v-if="newsAnalysisMap.has(i + 1)">
-                    <el-tag
-                      :type="newsSentimentTag(newsAnalysisMap.get(i + 1)!.sentiment)"
-                      size="small"
-                    >
-                      {{ newsSentimentLabel(newsAnalysisMap.get(i + 1)!.sentiment) }}
-                    </el-tag>
-                    <el-tag
-                      v-if="newsAnalysisMap.get(i + 1)!.impact"
-                      :type="impactTag(newsAnalysisMap.get(i + 1)!.impact)"
-                      size="small"
-                    >
-                      {{ newsAnalysisMap.get(i + 1)!.impact }}影响
-                    </el-tag>
-                  </template>
-                </div>
-                <a :href="n.url" target="_blank" class="news-title">{{ n.title }}</a>
-                <div v-if="newsAnalysisMap.has(i + 1)" class="news-reason">
-                  AI判断：{{ newsAnalysisMap.get(i + 1)!.reason }}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div v-else-if="newsResult?.message" class="news-empty">
-            {{ newsResult.message }}
-          </div>
-          <el-empty v-else description="点击获取持仓相关最新资讯" :image-size="60" />
-        </el-card>
-
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -367,6 +488,81 @@
       </el-col>
 
       <el-col :span="8">
+        <el-card shadow="never" style="margin-bottom: 16px;">
+          <template #header>
+            <div class="card-header">
+              <span>持仓资讯</span>
+              <el-button size="small" @click="loadNewsAnalysis" :loading="newsLoading">
+                <el-icon><Refresh /></el-icon>
+                获取最新资讯
+              </el-button>
+            </div>
+          </template>
+          <div v-if="newsResult?.news?.length">
+            <div v-if="newsResult.llm_analysis?.overall_sentiment" class="news-sentiment-bar">
+              <span class="news-sentiment-label">市场情绪：</span>
+              <el-tag :type="newsSentimentTag(newsResult.llm_analysis.overall_sentiment)" size="large">
+                {{ newsSentimentLabel(newsResult.llm_analysis.overall_sentiment) }}
+              </el-tag>
+              <span class="news-score">得分：{{ newsResult.llm_analysis.sentiment_score ?? '-' }}</span>
+            </div>
+            <div v-if="newsResult.llm_analysis?.summary" class="news-summary">
+              {{ newsResult.llm_analysis.summary }}
+            </div>
+            <div v-if="newsResult.llm_analysis?.trading_advice" class="news-advice-bar">
+              <el-tag :type="adviceDirectionTag(newsResult.llm_analysis.trading_advice.direction)" size="default">
+                {{ newsResult.llm_analysis.trading_advice.direction }}
+              </el-tag>
+              <span>置信度：{{ newsResult.llm_analysis.trading_advice.confidence }}%</span>
+              <div class="news-advice-detail">{{ newsResult.llm_analysis.trading_advice.detail }}</div>
+            </div>
+            <el-divider />
+            <div class="news-list">
+              <div v-for="(n, i) in newsResult.news.slice(0, 15)" :key="i" class="news-item">
+                <div class="news-item-header">
+                  <span class="news-stock-tag">{{ n.stock_name }}({{ n.stock_code }})</span>
+                  <span class="news-date">{{ n.date?.slice(0, 10) }}</span>
+                  <template v-if="newsAnalysisMap.has(i + 1)">
+                    <el-tag
+                      :type="newsSentimentTag(newsAnalysisMap.get(i + 1)!.sentiment)"
+                      size="small"
+                    >
+                      {{ newsSentimentLabel(newsAnalysisMap.get(i + 1)!.sentiment) }}
+                    </el-tag>
+                    <el-tag
+                      v-if="newsAnalysisMap.get(i + 1)!.impact"
+                      :type="impactTag(newsAnalysisMap.get(i + 1)!.impact)"
+                      size="small"
+                    >
+                      {{ newsAnalysisMap.get(i + 1)!.impact }}影响
+                    </el-tag>
+                  </template>
+                </div>
+                <a :href="n.url" target="_blank" class="news-title">{{ n.title }}</a>
+                <div v-if="newsAnalysisMap.has(i + 1)" class="news-reason">
+                  AI判断：{{ newsAnalysisMap.get(i + 1)!.reason }}
+                </div>
+                <div v-if="newsAnalysisMap.get(i + 1)?.affected_funds?.length" class="news-affected">
+                  影响基金：
+                  <el-tag
+                    v-for="(fc, j) in newsAnalysisMap.get(i + 1)!.affected_funds"
+                    :key="j"
+                    size="small"
+                    type="info"
+                    style="margin: 2px 4px 2px 0;"
+                  >
+                    {{ fc }}
+                  </el-tag>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else-if="newsResult?.message" class="news-empty">
+            {{ newsResult.message }}
+          </div>
+          <el-empty v-else description="点击获取持仓相关最新资讯" :image-size="60" />
+        </el-card>
+
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -377,7 +573,32 @@
               </el-button>
             </div>
           </template>
+
           <div v-if="multiAgentResult?.enabled && !maLoading" class="multi-agent-panel">
+            <div v-if="multiAgentResult.news_sentiment" class="ma-news-header">
+              <div class="ma-news-sentiment">
+                <span class="ma-label">资讯情绪</span>
+                <el-tag :type="newsSentimentTag(multiAgentResult.news_sentiment.overall)" size="large">
+                  {{ newsSentimentLabel(multiAgentResult.news_sentiment.overall) }}
+                </el-tag>
+                <span class="ma-score">得分: {{ multiAgentResult.news_sentiment.score ?? '-' }}</span>
+              </div>
+              <div class="ma-news-stats">
+                覆盖 {{ multiAgentResult.stock_count ?? 0 }} 只股票 · {{ multiAgentResult.news_count ?? 0 }} 条资讯
+              </div>
+              <div v-if="multiAgentResult.news_sentiment.key_topics?.length" class="ma-key-topics">
+                <el-tag
+                  v-for="(topic, i) in multiAgentResult.news_sentiment.key_topics"
+                  :key="i"
+                  size="small"
+                  type="warning"
+                  style="margin: 2px 4px 2px 0;"
+                >
+                  {{ topic }}
+                </el-tag>
+              </div>
+            </div>
+            <el-divider />
             <div class="ma-header">
               <span class="ma-label">组合共识</span>
               <el-tag :type="consensusTag(multiAgentResult.consensus)" size="large">
@@ -436,7 +657,7 @@
           <div v-else-if="multiAgentResult?.error && !maLoading" class="ma-error">
             分析失败: {{ multiAgentResult.error }}
           </div>
-          <el-empty v-else-if="!maLoading" description="点击「开始分析」启动多智能体辩论" :image-size="60" />
+          <el-empty v-else description="点击「开始分析」启动多智能体辩论分析" :image-size="60" />
         </el-card>
       </el-col>
     </el-row>
@@ -449,7 +670,7 @@
     >
       <el-form :model="form" label-width="100px">
         <el-form-item label="基金代码" required>
-          <el-input v-model="form.fund_code" placeholder="如：000001" />
+          <el-input v-model="form.fund_code" placeholder="如：000001" @blur="fetchFundName" />
         </el-form-item>
         <el-form-item label="基金名称" required>
           <el-input v-model="form.fund_name" placeholder="如：华夏成长混合" />
@@ -480,8 +701,9 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Wallet, Plus, Refresh, MagicStick, Check, ChatDotRound, Close } from '@element-plus/icons-vue'
-import { portfolioApi, type PortfolioItem, type MultiAgentAnalysis, type NewsAnalysis, type PenetrationResult, type PortfolioAdvice } from '@/api/portfolio'
+import { Wallet, Plus, Refresh, MagicStick, Check, ChatDotRound, Close, SuccessFilled } from '@element-plus/icons-vue'
+import { portfolioApi, type PortfolioItem, type PortfolioNav, type MultiAgentNewsAnalysis, type NewsAnalysis, type PenetrationResult, type PortfolioAdvice, type EvaluateResult, type RuleSuggestion } from '@/api/portfolio'
+import { fundApi } from '@/api/funds'
 
 const loading = ref(false)
 const portfolioList = ref<PortfolioItem[]>([])
@@ -503,6 +725,34 @@ const penetration = ref<PenetrationResult | null>(null)
 const adviceLoading = ref(false)
 const advice = ref<PortfolioAdvice | null>(null)
 
+const navLoading = ref(false)
+const navResult = ref<PortfolioNav | null>(null)
+
+const navMap = computed(() => {
+  const map: Record<string, PortfolioNav['items'][number]> = {}
+  if (navResult.value?.items) {
+    for (const item of navResult.value.items) {
+      map[item._id] = item
+    }
+  }
+  return map
+})
+
+async function loadNav() {
+  navLoading.value = true
+  try {
+    const res = await portfolioApi.nav()
+    if (res.success) {
+      navResult.value = res.data
+    }
+  } catch (e) {
+    ElMessage.error('获取净值失败')
+    console.error('获取净值失败:', e)
+  } finally {
+    navLoading.value = false
+  }
+}
+
 async function loadList() {
   loading.value = true
   try {
@@ -512,6 +762,19 @@ async function loadList() {
     }
   } finally {
     loading.value = false
+  }
+}
+
+async function fetchFundName() {
+  const code = form.fund_code.trim()
+  if (!code || code.length < 6) return
+  try {
+    const res = await fundApi.getInfo(code)
+    if (res.success && res.data) {
+      form.fund_name = res.data.info?.name || res.data.name || ''
+    }
+  } catch {
+    // 忽略查询失败，用户可手动输入
   }
 }
 
@@ -630,12 +893,12 @@ function diversifyColor(score: number): string {
 }
 
 const maLoading = ref(false)
-const multiAgentResult = ref<MultiAgentAnalysis | null>(null)
+const multiAgentResult = ref<MultiAgentNewsAnalysis | null>(null)
 
 async function loadMultiAgentAnalysis() {
   maLoading.value = true
   try {
-    const res = await portfolioApi.multiAgentAnalysis()
+    const res = await portfolioApi.multiAgentNewsAnalysis()
     if (res.success) {
       multiAgentResult.value = res.data
     }
@@ -711,7 +974,66 @@ function impactTag(impact: string): TagType {
   return map[impact] || 'info'
 }
 
+const evalLoading = ref(false)
+const evalResult = ref<EvaluateResult | null>(null)
+const actingMap = reactive<Record<string, boolean>>({})
+
+async function loadRuleEvaluation() {
+  evalLoading.value = true
+  try {
+    const res = await portfolioApi.evaluateRules()
+    if (res.success) {
+      evalResult.value = res.data
+    }
+  } catch (e) {
+    ElMessage.error('规则评估失败')
+    console.error('规则评估失败:', e)
+  } finally {
+    evalLoading.value = false
+  }
+}
+
+async function confirmAction(sug: RuleSuggestion) {
+  try {
+    await ElMessageBox.confirm(
+      `确认对 ${sug.fund_name} 执行「${sug.action}」操作？\n原因：${sug.detail}`,
+      '确认执行',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  actingMap[sug.fund_id] = true
+  try {
+    const res = await portfolioApi.act({
+      fund_id: sug.fund_id,
+      action: sug.action,
+      reason: sug.detail,
+    })
+    if (res.success) {
+      ElMessage.success(`${sug.fund_name} 已${sug.action}`)
+      if (evalResult.value) {
+        evalResult.value.suggestions = evalResult.value.suggestions.filter(s => s.fund_id !== sug.fund_id)
+      }
+      await loadList()
+      await loadNav()
+    }
+  } catch (e) {
+    ElMessage.error('操作失败')
+    console.error('执行操作失败:', e)
+  } finally {
+    actingMap[sug.fund_id] = false
+  }
+}
+
+function ignoreSuggestion(fundId: string) {
+  if (evalResult.value) {
+    evalResult.value.suggestions = evalResult.value.suggestions.filter(s => s.fund_id !== fundId)
+  }
+}
+
 loadList()
+loadNav()
 </script>
 
 <style lang="scss" scoped>
@@ -741,6 +1063,45 @@ loadList()
     display: flex;
     justify-content: space-between;
     align-items: center;
+    font-weight: 600;
+  }
+
+  .nav-summary {
+    display: flex;
+    gap: 32px;
+    margin-top: 12px;
+    padding: 12px 16px;
+    background: var(--el-fill-color-light);
+    border-radius: 6px;
+
+    .nav-summary-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+
+      .nav-summary-label {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+      }
+
+      .nav-summary-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--el-color-primary);
+      }
+    }
+  }
+
+  .sector-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    white-space: nowrap;
+  }
+
+  .sector-change {
+    font-size: 12px;
     font-weight: 600;
   }
 
@@ -881,6 +1242,34 @@ loadList()
     }
 
     .multi-agent-panel {
+      .ma-news-header {
+        background: var(--el-color-warning-light-9);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 4px;
+
+        .ma-news-sentiment {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 6px;
+
+          .ma-label { font-weight: 600; font-size: 14px; }
+          .ma-score { font-size: 16px; font-weight: 700; color: var(--el-color-primary); margin-left: auto; }
+        }
+
+        .ma-news-stats {
+          font-size: 12px;
+          color: var(--el-text-color-secondary);
+          margin-bottom: 6px;
+        }
+
+        .ma-key-topics {
+          display: flex;
+          flex-wrap: wrap;
+        }
+      }
+
       .ma-header {
         display: flex;
         align-items: center;
@@ -1018,6 +1407,12 @@ loadList()
         color: var(--el-text-color-secondary);
         font-style: italic;
       }
+
+      .news-affected {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+      }
     }
   }
 
@@ -1026,6 +1421,85 @@ loadList()
     color: var(--el-text-color-secondary);
     text-align: center;
     padding: 20px 0;
+  }
+
+  .eval-all-pass {
+    text-align: center;
+    padding: 24px;
+    color: var(--el-color-success);
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .eval-suggestion {
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    border-left: 4px solid var(--el-color-warning);
+
+    &.severity-high {
+      border-left-color: var(--el-color-danger);
+      background: var(--el-color-danger-light-9);
+    }
+
+    &.severity-medium {
+      border-left-color: var(--el-color-warning);
+      background: var(--el-color-warning-light-9);
+    }
+
+    .eval-suggestion-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+
+      .eval-rule-name {
+        font-weight: 700;
+        font-size: 14px;
+      }
+
+      .eval-fund-name {
+        color: var(--el-color-primary);
+        font-weight: 600;
+      }
+    }
+
+    .eval-suggestion-body {
+      margin-bottom: 10px;
+
+      .eval-condition {
+        font-size: 13px;
+        color: var(--el-text-color-regular);
+        margin-bottom: 4px;
+
+        strong {
+          color: var(--el-color-danger);
+        }
+      }
+
+      .eval-detail {
+        font-size: 13px;
+        color: var(--el-text-color-secondary);
+        line-height: 1.5;
+        margin-bottom: 6px;
+      }
+
+      .eval-suggestion-action {
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+    }
+
+    .eval-suggestion-footer {
+      display: flex;
+      gap: 8px;
+    }
   }
 }
 </style>

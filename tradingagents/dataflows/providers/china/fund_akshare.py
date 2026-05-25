@@ -304,3 +304,32 @@ class FundAKShareProvider:
         except Exception as e:
             logger.error(f"获取ETF行情失败 {code}: {e}")
             return {"code": code, "error": str(e)}
+
+    async def get_fund_estimated_nav(self, code: str) -> Dict[str, Any]:
+        """获取基金当日估算净值（天天基金 fundgz API）"""
+        import re, json
+        try:
+            import aiohttp
+        except ImportError:
+            import requests as _req
+            url = f"http://fundgz.1234567.com.cn/js/{code}.js"
+            resp = _req.get(url, timeout=5)
+            text = resp.text
+        else:
+            url = f"http://fundgz.1234567.com.cn/js/{code}.js"
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as resp:
+                    text = await resp.text()
+        match = re.search(r"jsonpgz\((.*?)\)", text)
+        if not match:
+            return {}
+        data = json.loads(match.group(1))
+        return {
+            "fund_code": data.get("fundcode", code),
+            "fund_name": data.get("name", ""),
+            "estimated_nav": _safe_float(data.get("gsz")),
+            "estimated_change_pct": _safe_float(data.get("gszzl")),
+            "published_nav": _safe_float(data.get("dwjz")),
+            "nav_date": data.get("jzrq", ""),
+            "estimate_time": data.get("gztime", ""),
+        }

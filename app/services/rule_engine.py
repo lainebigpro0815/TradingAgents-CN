@@ -190,6 +190,46 @@ class RuleEngine:
 
         return results
 
+    async def get_params(self, user_id: str) -> Dict[str, Any]:
+        """获取用户自定义交易参数，合并默认值"""
+        doc = await self.collection.find_one(
+            {"user_id": user_id, "rule_type": "user_params"}
+        )
+        defaults: Dict[str, Any] = {
+            "single_fund_max_pct": 30,
+            "total_equity_max_pct": 70,
+            "cash_min_pct": 30,
+            "max_active_funds": 5,
+            "stop_loss_a": 20,
+            "stop_loss_b": 15,
+            "stop_loss_c": 10,
+            "first_buy_min": 3000,
+            "first_buy_max": 6000,
+            "first_buy_pct": 10,
+            "replenish_amount": 2000,
+            "replenish_drop_pct": 3,
+            "surge_1d_pct": 5,
+            "surge_3d_pct": 12,
+            "surge_2w_pct": 25,
+            "kondratiev_phase": "繁荣期",
+            "switch_cooling_weeks": 2,
+            "switch_max_pct": 20,
+        }
+        if doc and doc.get("params"):
+            return {**defaults, **doc["params"]}
+        return defaults
+
+    async def save_params(self, user_id: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        """保存用户自定义交易参数（合并更新）"""
+        existing = await self.get_params(user_id)
+        merged = {**existing, **params}
+        await self.collection.update_one(
+            {"user_id": user_id, "rule_type": "user_params"},
+            {"$set": {"params": merged, "updated_at": datetime.now(timezone.utc)}},
+            upsert=True,
+        )
+        return merged
+
     async def get_templates(self) -> List[Dict[str, Any]]:
         return self.DEFAULT_TEMPLATES
 

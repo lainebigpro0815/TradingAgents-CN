@@ -134,3 +134,26 @@ async def get_templates(
 ):
     templates = await engine.get_templates()
     return ok(templates)
+
+
+class UpdateParamsReq(BaseModel):
+    params: dict
+
+
+@router.get("/params")
+async def get_params(
+    user: dict = Depends(get_current_user),
+    engine: RuleEngine = Depends(get_rule_engine),
+):
+    result = await engine.get_params(user["id"])
+    return ok(result)
+
+
+@router.put("/params")
+async def update_params(
+    req: UpdateParamsReq,
+    user: dict = Depends(get_current_user),
+    engine: RuleEngine = Depends(get_rule_engine),
+):
+    result = await engine.save_params(user["id"], req.params)
+    return ok(result)

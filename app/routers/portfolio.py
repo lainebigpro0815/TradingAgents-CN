@@ -87,6 +87,16 @@ async def delete_portfolio(
     return ok({"message": "删除成功"})
 
 
+@router.get("/nav")
+async def get_portfolio_nav(
+    user: dict = Depends(get_current_user),
+    service: PortfolioService = Depends(get_portfolio_service),
+):
+    """获取持仓基金最新净值、市值和盈亏"""
+    result = await service.get_portfolio_nav(user["id"])
+    return ok(result)
+
+
 @router.get("/penetration")
 async def get_penetration(
     user: dict = Depends(get_current_user),
@@ -122,4 +132,41 @@ async def get_news_analysis(
 ):
     """获取持仓相关资讯并进行多空分析"""
     result = await service.analyze_portfolio_news(user["id"])
+    return ok(result)
+
+
+class ActReq(BaseModel):
+    fund_id: str
+    action: str
+    reason: str
+
+
+@router.post("/evaluate-rules")
+async def evaluate_rules(
+    user: dict = Depends(get_current_user),
+    service: PortfolioService = Depends(get_portfolio_service),
+):
+    """根据用户交易参数评估持仓，返回操作建议"""
+    result = await service.evaluate_rules(user["id"])
+    return ok(result)
+
+
+@router.post("/act")
+async def act_on_suggestion(
+    req: ActReq,
+    user: dict = Depends(get_current_user),
+    service: PortfolioService = Depends(get_portfolio_service),
+):
+    """执行用户确认的操作"""
+    result = await service.execute_action(user["id"], req.fund_id, req.action, req.reason)
+    return ok(result)
+
+
+@router.get("/multi-agent-news-analysis")
+async def get_multi_agent_news_analysis(
+    user: dict = Depends(get_current_user),
+    service: PortfolioService = Depends(get_portfolio_service),
+):
+    """新闻驱动的多智能体辩论分析 — 获取最新资讯后让各角色结合新闻数据做判断"""
+    result = await service.analyze_portfolio_multi_agent_with_news(user["id"])
     return ok(result)
