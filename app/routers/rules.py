@@ -5,7 +5,7 @@ from typing import Optional, List
 import logging
 
 from app.routers.auth_db import get_current_user
-from app.core.database import get_db
+from app.core.database import get_mongo_db as get_db
 from app.core.response import ok, fail
 from app.services.rule_engine import RuleEngine
 from app.services.fund_service import FundService
@@ -111,7 +111,20 @@ async def check_rules(
     items = await portfolio_service.list_items(user["id"])
     penetration = await portfolio_service.get_penetration(user["id"])
     results = await engine.check_all(user["id"], items, penetration)
-    return ok(results)
+    triggered = [r for r in results if r.get("triggered")]
+    violations = [
+        {
+            "rule_name": r["rule_name"],
+            "reason": r.get("detail", ""),
+            "severity": "high" if r.get("action") == "清仓" else "medium",
+        }
+        for r in triggered
+    ]
+    return ok({
+        "passed": len(triggered) == 0,
+        "violations": violations,
+        "summary": f"检查 {len(results)} 条规则，{len(triggered)} 条触发" if triggered else "所有规则通过",
+    })
 
 
 @router.get("/templates")

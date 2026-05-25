@@ -1,10 +1,26 @@
 """AKShare 基金数据提供器"""
 import asyncio
 import logging
+import math
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 
+from tradingagents.dataflows.providers.china.fund_sector import classify_fund_sector
+
 logger = logging.getLogger(__name__)
+
+
+def _safe_float(val, default=None):
+    """安全转换浮点数，过滤 NaN/Inf"""
+    if val is None:
+        return default
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f
+    except (ValueError, TypeError):
+        return default
 
 
 class FundAKShareProvider:
@@ -51,13 +67,13 @@ class FundAKShareProvider:
         if self.cache and (cached := await self.cache.get(cache_key)):
             return cached
         try:
-            df = await self._call_ak("fund_portfolio_hold_detail_em", symbol=code, date=year)
+            df = await self._call_ak("fund_portfolio_hold_em", symbol=code, date=year)
             holdings = []
             for _, row in df.iterrows():
                 holdings.append({
-                    "stock_code": str(row.iloc[0]),
-                    "stock_name": str(row.iloc[1]) if len(row) > 1 else "",
-                    "ratio": float(row.iloc[2]) if len(row) > 2 and row.iloc[2] else 0,
+                    "stock_code": str(row.iloc[1]),
+                    "stock_name": str(row.iloc[2]) if len(row) > 2 else "",
+                    "ratio": float(row.iloc[3]) if len(row) > 3 and row.iloc[3] else 0,
                 })
             if self.cache:
                 await self.cache.set(cache_key, holdings, "holdings")
@@ -114,31 +130,87 @@ class FundAKShareProvider:
             logger.error(f"获取基金经理失败 {code}: {e}")
             return {"name": "", "fund_code": code, "error": str(e)}
 
-    async def screen_funds_4433(self) -> List[Dict[str, Any]]:
-        """4433法则筛选"""
-        cache_key = "fund_screening_4433"
+    async def get_fund_list(self) -> List[Dict[str, Any]]:
+        """获取全部基金列表（合并排行数据 + 评级/类型/经理/公司数据）"""
+        cache_key = "fund_list_all"
         if self.cache and (cached := await self.cache.get(cache_key)):
             return cached
         try:
-            df = await self._call_ak("fund_rating_4433")
+            # 并行获取两个数据源
+            import asyncio as _asyncio
+            loop = _asyncio.get_event_loop()
+            rank_future = loop.run_in_executor(None, lambda: __import__("akshare").fund_open_fund_rank_em(symbol="全部"))
+            rating_future = loop.run_in_executor(None, lambda: __import__("akshare").fund_rating_all())
+            df, rating_df = await _asyncio.gather(rank_future, rating_future)
+        except Exception as e:
+            logger.error(f"获取基金列表失败: {e}")
+            return []
+
+        try:
+            # 构建评级索引：code → {type, manager, company, ratings}
+            rating_index: Dict[str, Dict] = {}
+            for _, row in rating_df.iterrows():
+                code = str(row.get("代码", ""))
+                if code:
+                    rating_index[code] = {
+                        "fund_type": str(row.get("类型", "")),
+                        "manager": str(row.get("基金经理", "")),
+                        "company": str(row.get("基金公司", "")),
+                        "rating_stars": _safe_float(row.get("5星评级家数"), 0),
+                        "rating_shanghai": _safe_float(row.get("上海证券")),
+                        "rating_merchants": _safe_float(row.get("招商证券")),
+                        "rating_jian": _safe_float(row.get("济安金信")),
+                        "rating_morningstar": _safe_float(row.get("晨星评级")),
+                    }
+
             funds = []
             for _, row in df.iterrows():
+                code = str(row.get("基金代码", ""))
+                extra = rating_index.get(code, {})
+                fund_name = str(row.get("基金简称", ""))
+                fund_type = extra.get("fund_type", "")
+                sector = classify_fund_sector(fund_name, fund_type)
                 funds.append({
-                    "code": str(row.get("基金代码", "")),
-                    "name": str(row.get("基金简称", "")),
-                    "fund_type": str(row.get("基金类型", "")),
-                    "return_3m": float(row.get("近3月", 0)) if row.get("近3月") else None,
-                    "return_1y": float(row.get("近1年", 0)) if row.get("近1年") else None,
-                    "return_3y": float(row.get("近3年", 0)) if row.get("近3年") else None,
-                    "sharpe": float(row.get("夏普比率", 0)) if row.get("夏普比率") else None,
-                    "max_drawdown": float(row.get("最大回撤", 0)) if row.get("最大回撤") else None,
+                    "code": code,
+                    "name": fund_name,
+                    "fund_type": fund_type,
+                    "sector": sector,
+                    "manager": extra.get("manager", ""),
+                    "company": extra.get("company", ""),
+                    "date": str(row.get("日期", "")),
+                    "nav": _safe_float(row.get("单位净值")),
+                    "acc_nav": _safe_float(row.get("累计净值")),
+                    "daily_return": _safe_float(row.get("日增长率")),
+                    "return_1w": _safe_float(row.get("近1周")),
+                    "return_1m": _safe_float(row.get("近1月")),
+                    "return_3m": _safe_float(row.get("近3月")),
+                    "return_6m": _safe_float(row.get("近6月")),
+                    "return_1y": _safe_float(row.get("近1年")),
+                    "return_2y": _safe_float(row.get("近2年")),
+                    "return_3y": _safe_float(row.get("近3年")),
+                    "return_ytd": _safe_float(row.get("今年来")),
+                    "return_since_inception": _safe_float(row.get("成立来")),
+                    "fee": str(row.get("手续费", "")),
+                    "scale": None,
+                    "years": None,
+                    "max_drawdown": None,
+                    "sharpe": None,
+                    "rating_stars": extra.get("rating_stars"),
+                    "rating_shanghai": extra.get("rating_shanghai"),
+                    "rating_merchants": extra.get("rating_merchants"),
+                    "rating_jian": extra.get("rating_jian"),
+                    "rating_morningstar": extra.get("rating_morningstar"),
                 })
             if self.cache:
                 await self.cache.set(cache_key, funds, "screening")
             return funds
         except Exception as e:
-            logger.error(f"4433筛选失败: {e}")
+            logger.error(f"处理基金列表数据失败: {e}")
             return []
+
+    async def screen_funds_4433(self) -> List[Dict[str, Any]]:
+        """4433法则筛选（基于全量基金列表）"""
+        return await self.get_fund_list()
 
     async def get_fund_ranking(self, category: str = "全部") -> List[Dict[str, Any]]:
         """获取同类排名"""
@@ -165,29 +237,46 @@ class FundAKShareProvider:
             return []
 
     async def get_fund_news(self, code: str) -> List[Dict[str, Any]]:
-        """获取基金新闻"""
-        cache_key = f"fund_news_{code}"
+        """获取股票/基金相关新闻"""
+        cache_key = f"stock_news_{code}"
         if self.cache and (cached := await self.cache.get(cache_key)):
             return cached
         try:
-            df = await self._call_ak("fund_news_em", fund=code)
+            import pandas as pd
+            old_infer = pd.options.future.infer_string
+            pd.options.future.infer_string = False
+            try:
+                df = await self._call_ak("stock_news_em", symbol=code)
+            finally:
+                pd.options.future.infer_string = old_infer
             news = []
             if df is not None and len(df) > 0:
-                rows_to_process = df.head(20)
-                cols = df.columns.tolist()
-                title_col = cols[0] if len(cols) > 0 else None
-                time_col = cols[1] if len(cols) > 1 else None
-                for _, row in rows_to_process.iterrows():
+                for _, row in df.head(20).iterrows():
                     news.append({
-                        "title": str(row[title_col]) if title_col else "",
-                        "date": str(row[time_col]) if time_col else "",
+                        "title": str(row.iloc[1]) if len(row) > 1 else "",
+                        "content": str(row.iloc[2])[:200] if len(row) > 2 else "",
+                        "date": str(row.iloc[3]) if len(row) > 3 else "",
+                        "source": str(row.iloc[4]) if len(row) > 4 else "",
+                        "url": str(row.iloc[5]) if len(row) > 5 else "",
                     })
             if self.cache:
                 await self.cache.set(cache_key, news, "news")
             return news
         except Exception as e:
-            logger.error(f"获取基金新闻失败 {code}: {e}")
+            logger.error(f"获取新闻失败 {code}: {e}")
             return []
+
+    async def get_stock_news_batch(self, stock_codes: List[str]) -> Dict[str, List[Dict[str, Any]]]:
+        """批量获取多只股票的新闻（最多10只以避免请求过多）"""
+        result = {}
+        codes_to_query = stock_codes[:10]
+        if len(stock_codes) > 10:
+            logger.warning(f"新闻批量查询仅处理前10只（共请求{len(stock_codes)}只），已截断")
+        for code in codes_to_query:
+            news = await self.get_fund_news(code)
+            if news:
+                result[code] = news
+        return result
 
     async def get_etf_info(self, code: str) -> Dict[str, Any]:
         """获取ETF实时行情"""

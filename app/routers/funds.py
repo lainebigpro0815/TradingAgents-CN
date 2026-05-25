@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 import logging
 
 from app.routers.auth_db import get_current_user
-from app.core.database import get_db
+from app.core.database import get_mongo_db as get_db
 from app.core.response import ok, fail
 from tradingagents.dataflows.providers.china.fund_akshare import FundAKShareProvider
 from tradingagents.dataflows.providers.china.fund_tiantian import TianTianFundProvider
@@ -36,6 +36,7 @@ async def get_categories(
 async def screen_funds(
     use_4433: bool = Query(False),
     fund_types: Optional[str] = Query(None),
+    sectors: Optional[str] = Query(None),
     min_scale: Optional[float] = Query(None),
     min_years: Optional[int] = Query(None),
     max_drawdown: Optional[float] = Query(None),
@@ -49,6 +50,7 @@ async def screen_funds(
     request = {
         "use_4433": use_4433,
         "fund_types": fund_types.split(",") if fund_types and fund_types.strip() else [],
+        "sectors": sectors.split(",") if sectors and sectors.strip() else [],
         "min_scale": min_scale,
         "min_years": min_years,
         "max_drawdown": max_drawdown,
@@ -59,6 +61,17 @@ async def screen_funds(
     }
     result = await service.screen_funds(request)
     return ok(result)
+
+
+@router.get("/sectors")
+async def get_sectors(
+    user: dict = Depends(get_current_user),
+    service: FundService = Depends(get_fund_service),
+):
+    """获取所有赛道分类列表（从当前基金数据动态提取）"""
+    funds = await service.akshare.get_fund_list()
+    sectors = sorted(set(f.get("sector", "其他") for f in funds if f.get("sector")))
+    return ok(sectors)
 
 
 # NOTE: /{code} 必须注册在 /categories 和 /screening 之后，否则会匹配这些路径
@@ -101,3 +114,27 @@ async def get_fund_manager(
 ):
     result = await service.get_fund_manager(code)
     return ok(result)
+
+
+@router.get("/{code}/news-sentiment")
+async def get_news_sentiment(
+    code: str,
+    user: dict = Depends(get_current_user),
+    service: FundService = Depends(get_fund_service),
+):
+    """获取基金资讯多空判断（DeepSeek大模型驱动）"""
+    result = await service.analyze_news_sentiment(code)
+    return ok(result)
+
+
+@router.get("/{code}/holdings-analysis")
+async def get_holdings_analysis(
+    code: str,
+    user: dict = Depends(get_current_user),
+    service: FundService = Depends(get_fund_service),
+):
+    """多智能体基金持仓分析（DeepSeek模拟多agent辩论）"""
+    result = await service.analyze_holdings_multi_agent(code)
+    return ok(result)
+
+

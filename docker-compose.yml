@@ -12,7 +12,7 @@ services:
     image: tradingagents-backend:v1.0.0-preview
     container_name: tradingagents-backend
     ports:
-      - "8000:8000"
+      - "8002:8000"
     volumes:
       # 日志目录映射
       - ./logs:/app/logs
@@ -20,6 +20,8 @@ services:
       - ./config:/app/config
       # 数据目录映射
       - ./data:/app/data
+      # 源码目录映射（开发模式：修改代码无需重新构建镜像）
+      - ./app:/app/app
     env_file:
       - .env
     environment:
@@ -31,8 +33,8 @@ services:
       TRADINGAGENTS_LOG_DIR: "/app/logs"
       TRADINGAGENTS_LOG_FILE: "/app/logs/tradingagents.log"
       # Docker专用数据库配置
-      TRADINGAGENTS_MONGODB_URL: mongodb://admin:tradingagents123@mongodb:27017/tradingagents?authSource=admin
-      TRADINGAGENTS_REDIS_URL: redis://:tradingagents123@redis:6379
+      TRADINGAGENTS_MONGODB_URL: mongodb://admin:tradingagents123@mongodb:27017/tradingagentscn?authSource=admin
+      TRADINGAGENTS_REDIS_URL: redis://:tradingagents123@redis:6379/0
       TRADINGAGENTS_CACHE_TYPE: redis
       # Docker环境标识
       DOCKER_CONTAINER: "true"
@@ -40,7 +42,7 @@ services:
       API_HOST: "0.0.0.0"
       API_PORT: "8000"
       # CORS配置
-      CORS_ORIGINS: "http://localhost:3000,http://localhost:8080,http://localhost:5173"
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:8002,http://localhost:8080,http://localhost:5173"
     depends_on:
       mongodb:
         condition: service_healthy
@@ -73,14 +75,14 @@ services:
     environment:
       TZ: "Asia/Shanghai"
       # 后端API地址
-      VITE_API_BASE_URL: "http://localhost:8000"
+      VITE_API_BASE_URL: "http://localhost:8002"
     depends_on:
       backend:
         condition: service_healthy
     networks:
       - tradingagents-network
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -94,7 +96,7 @@ services:
 
   # MongoDB 数据库服务
   mongodb:
-    image: mongo:4.4
+    image: mongo:7.0
     container_name: tradingagents-mongodb
     restart: unless-stopped
     ports:
@@ -110,7 +112,7 @@ services:
     networks:
       - tradingagents-network
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongo localhost:27017/test --quiet
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
       interval: 30s
       timeout: 10s
       retries: 3

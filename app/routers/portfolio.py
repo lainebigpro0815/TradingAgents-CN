@@ -4,7 +4,7 @@ from pydantic import BaseModel
 import logging
 
 from app.routers.auth_db import get_current_user
-from app.core.database import get_db
+from app.core.database import get_mongo_db as get_db
 from app.core.response import ok, fail
 from app.services.fund_service import FundService
 from app.services.portfolio_service import PortfolioService
@@ -102,4 +102,24 @@ async def get_advice(
     service: PortfolioService = Depends(get_portfolio_service),
 ):
     result = await service.get_advice(user["id"])
+    return ok(result)
+
+
+@router.get("/multi-agent-analysis")
+async def get_multi_agent_analysis(
+    user: dict = Depends(get_current_user),
+    service: PortfolioService = Depends(get_portfolio_service),
+):
+    """多智能体辩论分析整个投资组合"""
+    result = await service.analyze_portfolio_multi_agent(user["id"])
+    return ok(result)
+
+
+@router.get("/news-analysis")
+async def get_news_analysis(
+    user: dict = Depends(get_current_user),
+    service: PortfolioService = Depends(get_portfolio_service),
+):
+    """获取持仓相关资讯并进行多空分析"""
+    result = await service.analyze_portfolio_news(user["id"])
     return ok(result)

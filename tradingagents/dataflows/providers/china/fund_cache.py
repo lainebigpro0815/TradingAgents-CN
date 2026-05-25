@@ -39,7 +39,10 @@ class FundCacheManager:
         if not doc:
             return None
         ttl = self.TTL_MAP.get(doc.get("data_type", ""), 3600)
-        age = (datetime.now(timezone.utc) - doc["created_at"]).total_seconds()
+        created_at = doc["created_at"]
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - created_at).total_seconds()
         if age > ttl:
             return None
         return doc.get("data")
