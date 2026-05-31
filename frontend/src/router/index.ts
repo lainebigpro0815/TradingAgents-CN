@@ -25,7 +25,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/paper/:name.md',
     name: 'PaperMdRedirect',
-    redirect: (to) => `/learning/article/${to.params.name as string}`,
+    redirect: to => `/learning/article/${to.params.name as string}`,
     meta: { title: '文档跳转', hideInMenu: true, requiresAuth: false }
   },
   {
@@ -66,7 +66,11 @@ const routes: RouteRecordRaw[] = [
         name: 'BatchAnalysis',
         component: () => import('@/views/Analysis/BatchAnalysis.vue')
       },
-
+      {
+        path: 'bayesian',
+        name: 'BayesianAnalysis',
+        component: () => import('@/views/Analysis/BayesianAnalysis.vue')
+      }
     ]
   },
   {
@@ -179,7 +183,6 @@ const routes: RouteRecordRaw[] = [
       }
     ]
   },
-
 
   {
     path: '/tasks',
@@ -510,8 +513,6 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-
-
   // 如果已登录且访问登录页，重定向到仪表板
   if (authStore.isAuthenticated && to.name === 'Login') {
     next('/dashboard')
@@ -536,7 +537,7 @@ router.afterEach((_to, _from) => {
 })
 
 // 路由错误处理
-router.onError((error) => {
+router.onError(error => {
   console.error('路由错误:', error)
   NProgress.done()
   ElMessage.error('页面加载失败，请重试')

@@ -5,7 +5,7 @@
         <el-icon><Setting /></el-icon>
         交易规则
       </h1>
-      <p class="page-subtitle">击碎被情绪劫持的心瘾，把决策权交给规则。三层结构：战略定方向 → 战术选赛道 → 执行管操作。</p>
+      <p class="page-subtitle">四层决策体系：战略定方向 → 结构找瓶颈 → 战术选赛道 → 执行管操作。</p>
       <el-button
         type="warning"
         :icon="analyzeLoading ? undefined : undefined"
@@ -363,7 +363,133 @@
               />
             </el-tab-pane>
 
-            <!-- ========== Tab 3: 量化交易规则 ========== -->
+            <!-- ========== Tab 3: 结构层 ========== -->
+            <el-tab-pane name="structure">
+              <template #label>
+                <span class="tab-label"><strong>结构层</strong> 瓶颈分析</span>
+              </template>
+
+              <!-- 操作栏 -->
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+                <el-select v-model="structureSector" size="default" style="width:180px" filterable>
+                  <el-option v-for="s in sectors" :key="s" :label="s" :value="s" />
+                </el-select>
+                <el-button type="primary" :loading="structureLoading" @click="loadStructureLayer">🔬 AI 瓶颈分析</el-button>
+                <el-tag v-if="structureData" type="success">已分析</el-tag>
+              </div>
+              <el-collapse style="margin-bottom:12px">
+                <el-collapse-item title="📐 概率→决策对照表（点击展开）" name="ref">
+                  <el-table :data="decisionRef" size="small" border>
+                    <el-table-column prop="range" label="后验概率" width="100" />
+                    <el-table-column label="决策" width="100"><template #default="{row}"><strong>{{ row.action }}</strong></template></el-table-column>
+                    <el-table-column prop="meaning" label="含义" min-width="200" />
+                    <el-table-column prop="hold" label="持有" width="90" />
+                    <el-table-column prop="next" label="下次做什么" min-width="180" />
+                  </el-table>
+                </el-collapse-item>
+              </el-collapse>
+
+              <template v-if="structureData">
+                <!-- 板块概览 -->
+                <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px">
+                  <template #title>{{ structureData.sector }} 贝叶斯分析报告</template>
+                  <strong>产业链：</strong>{{ structureData.supply_chain }}<br/>
+                  <strong>结论：</strong>{{ structureData.overall_assessment }}
+                </el-alert>
+
+                <!-- 四个核心指标 -->
+                <el-row :gutter="16" style="margin-bottom:16px">
+                  <el-col :span="6">
+                    <el-statistic title="识别瓶颈" :value="structureData.bottlenecks.length" suffix="个" />
+                  </el-col>
+                  <el-col :span="6">
+                    <el-statistic title="组合先验 P(H)" :value="(structureData.combined_prior*100).toFixed(0)" suffix="%" />
+                  </el-col>
+                  <el-col :span="6">
+                    <el-statistic title="信念增强" :value="structureData.bottlenecks.filter(b=>b.posterior>b.prior_probability).length + '/' + structureData.bottlenecks.length" />
+                  </el-col>
+                  <el-col :span="6">
+                    <el-statistic title="最高后验" :value="(Math.max(...structureData.bottlenecks.map(b=>b.posterior))*100).toFixed(0)" suffix="%" />
+                  </el-col>
+                </el-row>
+
+                <!-- 瓶颈排名表 -->
+                <el-table :data="[...structureData.bottlenecks].sort((a,b)=>b.posterior-a.posterior)" size="small" stripe style="margin-bottom:16px">
+                  <el-table-column type="index" label="#" width="36" />
+                  <el-table-column prop="name" label="瓶颈" min-width="120">
+                    <template #default="{row}">
+                      <span>{{ row.posterior > row.prior_probability ? '🟢' : '🔴' }} {{ row.name }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="先验" width="60" align="center">
+                    <template #default="{row}">{{ (row.prior_probability*100).toFixed(0) }}%</template>
+                  </el-table-column>
+                  <el-table-column label="后验" width="90" align="center">
+                    <template #default="{row}">
+                      <span :style="{fontWeight:'700',color:row.posterior>=0.65?'#10b981':row.posterior>=0.45?'#f59e0b':'#ef4444'}">
+                        {{ (row.posterior*100).toFixed(0) }}% ({{ row.posterior>=row.prior_probability?'+':'' }}{{ ((row.posterior-row.prior_probability)*100).toFixed(0) }}%)
+                      </span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="决策" width="110" align="center">
+                    <template #default="{row}">
+                      <el-tag :type="['strong_buy','buy'].includes(row.decision.action)?'success':['accumulate','watch'].includes(row.decision.action)?'warning':'danger'" size="small">
+                        {{ {strong_buy:'🟢 重仓',buy:'🟢 建仓',accumulate:'🟡 小仓',watch:'🟡 观察',lighten:'🟠 减仓',exit_half:'🔴 减半',stop_loss:'🔴 清仓'}[row.decision.action] }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="持有" width="80" align="center">
+                    <template #default="{row}">{{ row.decision.hold_days }}天</template>
+                  </el-table-column>
+                  <el-table-column label="凯利" width="55" align="center">
+                    <template #default="{row}">{{ (row.decision.kelly_fraction*100).toFixed(0) }}%</template>
+                  </el-table-column>
+                  <el-table-column label="推荐基金" min-width="200">
+                    <template #default="{row}">
+                      <el-tag v-for="f in (row.funds||[]).slice(0,2)" :key="f.code" size="small" effect="plain" style="margin:1px">{{ f.code }}</el-tag>
+                    </template>
+                  </el-table-column>
+                </el-table>
+
+                <!-- 最终结论 -->
+                <el-alert type="success" :closable="false" show-icon style="margin-bottom:12px">
+                  <template #title>💰 最终结论</template>
+                  <template v-if="structureData.bottlenecks.length >= 2">
+                    <strong>重点关注「{{ [...structureData.bottlenecks].sort((a,b)=>b.posterior-a.posterior)[0].name }}」</strong>(后验{{ ([...structureData.bottlenecks].sort((a,b)=>b.posterior-a.posterior)[0].posterior*100).toFixed(0) }}%)，
+                    其次是「{{ [...structureData.bottlenecks].sort((a,b)=>b.posterior-a.posterior)[1].name }}」(后验{{ ([...structureData.bottlenecks].sort((a,b)=>b.posterior-a.posterior)[1].posterior*100).toFixed(0) }}%)。
+                    资金向后验最高的瓶颈集中配置。
+                  </template>
+                  <div style="margin-top:8px">
+                    <strong>🛒 推荐基金：</strong>
+                    <el-tag v-for="f in structureData.bottlenecks[0].funds?.slice(0,3)" :key="f.code" size="small" type="warning" style="margin:2px">{{ f.code }} {{ f.name }}</el-tag>
+                  </div>
+                </el-alert>
+
+                <!-- 各瓶颈详情（可展开） -->
+                <h4 style="margin-bottom:8px">📋 各瓶颈证据详情</h4>
+                <el-collapse>
+                  <el-collapse-item v-for="bn in [...structureData.bottlenecks].sort((a,b)=>b.posterior-a.posterior)" :key="bn.name" :title="`${bn.posterior>bn.prior_probability?'🟢':'🔴'} [${bn.type}] ${bn.name} — 先验${(bn.prior_probability*100).toFixed(0)}% → 后验${(bn.posterior*100).toFixed(0)}% | ${bn.decision.rationale}`">
+                    <p><strong>描述：</strong>{{ bn.description }}</p>
+                    <p v-if="bn.related_companies?.length"><strong>相关：</strong>{{ bn.related_companies.join('、') }}</p>
+                    <p v-if="bn.trigger_events?.length"><strong>触发：</strong>{{ bn.trigger_events.join('、') }}</p>
+                    <p><strong>下次行动：</strong>{{ bn.decision.next_action }}</p>
+                    <template v-if="bn.evidence?.length">
+                      <p style="margin-top:8px"><strong>证据：</strong></p>
+                      <ul style="font-size:13px;margin:0">
+                        <li v-for="ev in bn.evidence" :key="ev.description">
+                          {{ ev.direction==='bullish'?'🟢':'🔴' }} [{{ ev.type }}] {{ ev.description }}
+                          (强度{{ (ev.strength*100).toFixed(0) }}%)
+                        </li>
+                      </ul>
+                    </template>
+                  </el-collapse-item>
+                </el-collapse>
+              </template>
+
+              <el-empty v-if="!structureData && !structureLoading" description="选板块 → 点「AI瓶颈分析」→ 自动出结论" />
+            </el-tab-pane>
+
+            <!-- ========== Tab 4: 量化交易规则 ========== -->
             <el-tab-pane name="quant">
               <template #label>
                 <span class="tab-label"><strong>量化</strong> 交易规则</span>
@@ -559,11 +685,37 @@ import { ElMessage } from 'element-plus'
 import { Setting, Finished, QuestionFilled } from '@element-plus/icons-vue'
 import { rulesApi, type RuleParams } from '@/api/rules'
 import { marketAnalysisApi, type StrategyData, type TacticsData } from '@/api/marketAnalysis'
+import { bayesianApi, type StructureLayerData } from '@/api/bayesian'
 
 const activeTab = ref('strategy')
 const checkLoading = ref(false)
 const checkResult = ref<any>(null)
 const analyzeLoading = ref(false)
+const structureLoading = ref(false)
+const structureData = ref<StructureLayerData | null>(null)
+const structureSector = ref('半导体')
+const decisionRef = [
+  { range: '≥ 80%', action: '🟢 重仓', meaning: '瓶颈强验证，建议重点配置', hold: '90天', next: '持90天复查，后验<65%减仓' },
+  { range: '65-80%', action: '🟢 建仓', meaning: '瓶颈较好支撑，建议建仓', hold: '60天', next: '持60天复查，关注竞争格局变化' },
+  { range: '55-65%', action: '🟡 小仓', meaning: '瓶颈初步支撑，小仓试探', hold: '30天', next: '每30天小额加仓，积极收集证据' },
+  { range: '45-55%', action: '🟡 观察', meaning: '证据不足，暂不入仓，专注收集证据', hold: '14天', next: '14天内收集≥3条新证据' },
+  { range: '35-45%', action: '🟠 减仓1/3', meaning: '瓶颈偏弱，建议减仓', hold: '30天', next: '减仓后30天关注反转证据' },
+  { range: '20-35%', action: '🔴 减半仓', meaning: '瓶颈明显弱化，减半仓', hold: '7天', next: '立即收集≥5条证据，7天决定' },
+  { range: '< 20%', action: '🔴 清仓', meaning: '瓶颈基本证伪，清仓止损', hold: '-', next: '移入观察列表，关注新证据' },
+]
+const sectors = [
+  '半导体', '半导体材料设备', '存储芯片', '国产算力', '算力租赁', 'CPO', '通信', 'PCB',
+  '人工智能', 'AI', 'AI应用', '云计算', '金融科技', '脑机接口', '传媒游戏', '消费电子',
+  '大科技', '机器人', '商业航天', '新能源', '光伏', '储能', '固态电池', '锂矿',
+  '汽车整车', '先进制造', '电网设备', '可控核聚变', '消费', '食品饮料', '白酒',
+  '家用电器', '农林牧渔', '沪港深消费', '医药', '创新药', '港创新药', '医疗',
+  '海外医药', '银行', '证券保险', '红利', '红利低波', '港股红利', '现金流',
+  '黄金', '黄金股', '有色金属', '稀土永磁', '煤炭', '钢铁', '油气资源', '化工',
+  '电力', '基建', '交通运输', '军工', '房地产', '养老产业',
+  '沪深300', '中证500', '上证50', '创业板', '科创板', '双创50', '北证',
+  '微盘股', '小微盘量化', '蓝筹', '量化', '恒生', '恒生科技', '标普', '亚太',
+  '债基', '可转债', '货币基金', '混债',
+]
 const deepseekEnabled = ref(false)
 const strategyData = ref<StrategyData | null>(null)
 const tacticsData = ref<TacticsData | null>(null)
@@ -747,6 +899,23 @@ async function triggerAnalysis() {
     ElMessage.error('分析请求失败')
   } finally {
     analyzeLoading.value = false
+  }
+}
+
+async function loadStructureLayer() {
+  structureLoading.value = true
+  try {
+    const res = await bayesianApi.getStructureLayer(structureSector.value)
+    if (res.success) {
+      structureData.value = res.data
+      ElMessage.success(`结构层分析完成: ${res.data.bottlenecks.length}个瓶颈`)
+    } else {
+      ElMessage.error('结构层分析失败')
+    }
+  } catch {
+    ElMessage.error('分析请求失败，请检查 DeepSeek 配置')
+  } finally {
+    structureLoading.value = false
   }
 }
 

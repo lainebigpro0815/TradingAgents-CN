@@ -38,6 +38,7 @@ from app.routers import notifications as notifications_router
 from app.routers import websocket_notifications as websocket_notifications_router
 from app.routers import scheduler as scheduler_router
 from app.routers import funds as funds_router, portfolio as portfolio_router, rules as rules_router, market_analysis as market_analysis_router
+from app.routers import bayesian as bayesian_router
 from app.services.basics_sync_service import get_basics_sync_service
 from app.services.multi_source_basics_sync_service import MultiSourceBasicsSyncService
 from app.services.scheduler_service import set_scheduler_instance
@@ -733,6 +734,7 @@ app.include_router(funds_router.router)
 app.include_router(portfolio_router.router)
 app.include_router(rules_router.router)
 app.include_router(market_analysis_router.router)
+app.include_router(bayesian_router.router, prefix="/api/bayesian", tags=["bayesian"])
 
 
 @app.get("/")
